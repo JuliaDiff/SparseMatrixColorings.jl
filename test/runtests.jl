@@ -97,6 +97,9 @@ using Colors: Colors
             @testset "Instances with known colorings" begin
                 include("theory.jl")
             end
+            @testset "JLArrays" begin
+                include("jlarrays.jl")
+            end
             # MatrixDepot downloads are unavailable in the PkgEval sandbox
             if get(ENV, "PKGEVAL", "false") != "true"
                 @testset "SuiteSparse" begin
