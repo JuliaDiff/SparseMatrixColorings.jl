@@ -3,6 +3,7 @@ using BandedMatrices: BandedMatrix
 using Base: promote_eltype
 using BlockBandedMatrices: BlockBandedMatrix
 using LinearAlgebra
+using SparseArrays: SparseMatrixCSC, nonzeros
 using SparseMatrixColorings
 using SparseMatrixColorings:
     AdjacencyGraph,
@@ -21,6 +22,22 @@ using Test
 const _ALL_ORDERS = (
     NaturalOrder(), LargestFirst(), SmallestLast(), IncidenceDegree(), DynamicLargestFirst()
 )
+
+function test_gpu_compression(A, result)
+    compressed = compress(A, result)
+    reference = compress(SparseMatrixCSC(A), result)
+    buffers = compressed isa Tuple ? compressed : (compressed,)
+    expected = reference isa Tuple ? reference : (reference,)
+    @testset "GPU compression" begin
+        @test length(buffers) == length(expected)
+        for (buffer, host) in zip(buffers, expected)
+            @test buffer isa typeof(similar(nonzeros(A), eltype(host), (0, 0)))
+            @test size(buffer) == size(host)
+            @test Array(buffer) == host
+        end
+    end
+    return compressed
+end
 
 function test_coloring_decompression(
     A0::AbstractMatrix,
@@ -49,7 +66,7 @@ function test_coloring_decompression(
         end
         push!(color_vec, color)
 
-        B = compress(A, result)
+        B = gpu ? test_gpu_compression(A, result) : compress(A, result)
 
         @testset "Coherence" begin
             if partition == :column
@@ -218,7 +235,7 @@ function test_bicoloring_decompression(
         else
             result = coloring(A, problem, algo; decompression_eltype=Float64)
         end
-        Br, Bc = compress(A, result)
+        Br, Bc = gpu ? test_gpu_compression(A, result) : compress(A, result)
         row_color, column_color = row_colors(result), column_colors(result)
 
         @testset "Coherence" begin

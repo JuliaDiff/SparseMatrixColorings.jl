@@ -1,20 +1,23 @@
 module SparseMatrixColoringsGPUArraysExt
 
-using GPUArrays: AbstractGPUSparseMatrix, dense_array_type
-using SparseArrays: SparseMatrixCSC
+using GPUArrays: AbstractGPUSparseMatrix
+using SparseArrays: SparseMatrixCSC, nonzeros
 import SparseMatrixColorings as SMC
 
 SMC.matrix_versions(A::AbstractGPUSparseMatrix) = (A,)
 
 ## Compression (slow, through CPU)
 
+function copy_compressed(A::AbstractGPUSparseMatrix, B::AbstractMatrix)
+    return copyto!(similar(nonzeros(A), eltype(B), size(B)), B)
+end
+
 function SMC.compress(
     A::AbstractGPUSparseMatrix, result::SMC.AbstractColoringResult{structure,:column}
 ) where {structure}
     A_cpu = SparseMatrixCSC(A)
     B_cpu = SMC.compress(A_cpu, result)
-    B = dense_array_type(A)(B_cpu)
-    return B
+    return copy_compressed(A, B_cpu)
 end
 
 function SMC.compress(
@@ -22,8 +25,7 @@ function SMC.compress(
 ) where {structure}
     A_cpu = SparseMatrixCSC(A)
     B_cpu = SMC.compress(A_cpu, result)
-    B = dense_array_type(A)(B_cpu)
-    return B
+    return copy_compressed(A, B_cpu)
 end
 
 function SMC.compress(
@@ -31,8 +33,7 @@ function SMC.compress(
 ) where {structure}
     A_cpu = SparseMatrixCSC(A)
     Br_cpu, Bc_cpu = SMC.compress(A_cpu, result)
-    M = dense_array_type(A)
-    return M(Br_cpu), M(Bc_cpu)
+    return copy_compressed(A, Br_cpu), copy_compressed(A, Bc_cpu)
 end
 
 ## Decompression
